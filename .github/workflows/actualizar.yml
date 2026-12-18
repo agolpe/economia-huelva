@@ -1,0 +1,79 @@
+# Actualiza datos, modelos y web automáticamente y publica en GitHub Pages.
+name: Actualizar observatorio
+
+on:
+  schedule:
+    # De lunes a viernes a las 9:30 (hora peninsular en invierno). Afiliación y paro salen
+    # el 2º día hábil del mes, el IPC hacia el día 12-15 y la EPA a final de trimestre.
+    - cron: "30 8 * * 1-5"
+  workflow_dispatch:        # botón "Run workflow" para lanzarlo a mano
+  push:
+    branches: [main]
+    paths: ["src/**", "requirements.txt"]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: observatorio
+  cancel-in-progress: false
+
+jobs:
+  actualizar:
+    runs-on: ubuntu-latest
+    outputs:
+      cambios: ${{ steps.cambios.outputs.cambios }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+
+      - name: Fase 1 · Descargar datos
+        run: python -m src.etl.run_etl
+
+      - name: ¿Hay datos nuevos?
+        id: cambios
+        run: |
+          if git diff --quiet -- data/processed/series.csv && [ "${{ github.event_name }}" = "schedule" ]; then
+            echo "cambios=no" >> "$GITHUB_OUTPUT"; echo "Sin datos nuevos."
+          else
+            echo "cambios=si" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Fase 2 · Modelos
+        if: steps.cambios.outputs.cambios == 'si'
+        run: python -m src.models.analisis
+
+      - name: Fase 3 · Web
+        if: steps.cambios.outputs.cambios == 'si'
+        run: python -m src.web.build
+
+      - name: Guardar datos en el repositorio
+        if: steps.cambios.outputs.cambios == 'si'
+        run: |
+          git config user.name "observatorio-bot"
+          git config user.email "observatorio-bot@users.noreply.github.com"
+          git add data web
+          git commit -m "Actualización automática de datos $(date +%Y-%m-%d)" || echo "Nada que guardar"
+          git push
+
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.cambios.outputs.cambios == 'si'
+        with:
+          path: web
+
+  publicar:
+    needs: actualizar
+    if: needs.actualizar.outputs.cambios == 'si'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4
