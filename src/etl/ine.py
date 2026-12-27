@@ -34,6 +34,16 @@ SERIES = {
     "pib_huelva": ("CRE47162", "A", "PIB precios corrientes, Huelva (miles €)"),
     "pib_andalucia": ("CRE47185", "A", "PIB precios corrientes, Andalucía (miles €)"),
     "pib_espana": ("CRE47122", "A", "PIB precios corrientes, España (miles €)"),
+    # Valor añadido bruto de Huelva por sectores (miles de €), anual: pesos del indicador sintético
+    "vab_agricultura_huelva": ("CRE52424", "A", "VAB agricultura y pesca, Huelva (miles €)"),
+    "vab_industria_huelva": ("CRE52423", "A", "VAB industria y energía, Huelva (miles €)"),
+    "vab_construccion_huelva": ("CRE52421", "A", "VAB construcción, Huelva (miles €)"),
+    "vab_comercio_turismo_huelva": ("CRE52420", "A", "VAB comercio, transporte, hostelería e información, Huelva (miles €)"),
+    "vab_servicios_empresas_huelva": ("CRE52419", "A", "VAB finanzas, inmobiliarias y servicios a empresas, Huelva (miles €)"),
+    "vab_servicios_publicos_huelva": ("CRE52418", "A", "VAB administración, educación, sanidad y otros, Huelva (miles €)"),
+    # Vivienda y precios de exportación (para deflactar las exportaciones), mensual
+    "compraventa_viviendas_huelva": ("ETDP1706", "M", "Compraventa de viviendas, Huelva (nº)"),
+    "precios_exportacion_espana": ("IPR30874", "M", "Índice de precios de exportación industrial, España"),
 }
 
 _Q = {19: 1, 20: 2, 21: 3, 22: 4}

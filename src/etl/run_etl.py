@@ -1,13 +1,13 @@
 """Fase 1: descarga todas las fuentes y guarda data/processed/series.csv (formato largo)."""
 from pathlib import Path
 import pandas as pd
-from src.etl import ine, seg_social, sepe
+from src.etl import ieca, ine, seg_social, sepe
 
 
 def main():
     Path("data/processed").mkdir(parents=True, exist_ok=True)
     partes = []
-    for nombre, modulo in [("INE", ine), ("Seguridad Social", seg_social), ("SEPE", sepe)]:
+    for nombre, modulo in [("INE", ine), ("Seguridad Social", seg_social), ("SEPE", sepe), ("IECA", ieca)]:
         print(f"Descargando {nombre}...")
         try:
             partes.append(modulo.descargar())

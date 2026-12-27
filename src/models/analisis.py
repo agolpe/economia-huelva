@@ -14,6 +14,7 @@ Métodos (todos reproducibles y documentados en la web, sección Metodología):
 4. Previsión de afiliación y paro registrado a 12 meses: SARIMA (econometría) y
    gradient boosting con retardos (machine learning), evaluados con validación
    walk-forward y combinados según su error fuera de muestra.
+5. Indicador Sintético de la Economía de Huelva (ISEH): ver src/models/sintetico.py.
 """
 import json
 import warnings
@@ -26,6 +27,8 @@ from statsmodels.tsa.regime_switching.markov_regression import MarkovRegression
 from statsmodels.tsa.seasonal import STL
 from statsmodels.tsa.statespace.dynamic_factor_mq import DynamicFactorMQ
 from statsmodels.tsa.statespace.sarimax import SARIMAX
+
+from src.models import sintetico
 
 warnings.filterwarnings("ignore")
 OUT = Path("data/processed")
@@ -116,11 +119,17 @@ def prob_recesion(f: pd.Series):
     ruido mensual genera falsas alarmas; con 6 meses el modelo identifica 2012-13 y 2020."""
     y = f.rolling(6).mean().dropna()
     mod = MarkovRegression(y, k_regimes=2, trend="c", switching_variance=True)
+    # La verosimilitud tiene varios máximos locales y la búsqueda aleatoria no siempre encuentra el
+    # mejor. Se añade un arranque fijo (recesión = cuartil inferior, más volátil) para que el
+    # resultado no cambie de una ejecución a otra con los mismos datos.
+    bajo = y <= y.quantile(0.25)
+    fijo = [0.94, 0.02, y[bajo].mean(), y[~bajo].mean(), y[bajo].var() * 2, y[~bajo].var()]
     best = None
-    for semilla in range(8):
-        np.random.seed(semilla)
+    for semilla in range(-1, 8):
+        np.random.seed(max(semilla, 0))
         try:
-            r = mod.fit(search_reps=20, disp=False)
+            r = (mod.fit(start_params=fijo, disp=False) if semilla < 0
+                 else mod.fit(search_reps=20, disp=False))
             if best is None or r.llf > best.llf:
                 best = r
         except Exception:
@@ -214,6 +223,8 @@ def main():
     isah, factor, metodo_isah, cargas = indicador_sintetico(m_sa, q)
     print("Probabilidad de recesión (Markov-switching)...")
     p_suav, p_filt, ms_info = prob_recesion(factor)
+    print("Indicador sintético de la economía (ISEH)...")
+    iseh = sintetico.calcular(m, a)
     print("Previsiones...")
     prev_afi = prevision(m["afiliados_huelva"], "afiliación")
     prev_paro = prevision(m["paro_registrado_huelva"], "paro registrado")
@@ -241,6 +252,7 @@ def main():
     f_epa, v_epa = ult(q["epa_tasa_paro_huelva"])
     f_ipc, v_ipc = ult(tasa_interanual(m["ipc_huelva"]))
     f_isah, v_isah = ult(isah)
+    f_iseh, v_iseh = ult(iseh["iseh"])
     f_rec, v_rec = ult(p_filt)
     clave = {
         "afiliados": {"fecha": f"{f_afi:%Y-%m}", "valor": v_afi,
@@ -256,6 +268,8 @@ def main():
         "inflacion": {"fecha": f"{f_ipc:%Y-%m}", "valor": v_ipc,
                       "espana": float(tasa_interanual(m["ipc_espana"]).loc[f_ipc])},
         "isah": {"fecha": f"{f_isah:%Y-%m}", "valor": v_isah},
+        "iseh": {"fecha": f"{f_iseh:%Y-%m}", "valor": v_iseh, "error": iseh["ajuste"]["rmse_sin_covid"],
+                 "disponibles": iseh["disponibles"], "total": len(iseh["componentes"])},
         "prob_recesion": {"fecha": f"{f_rec:%Y-%m}", "valor": v_rec,
                           "max_12m": float(p_filt.iloc[-12:].max())},
         "hipotecas": {"fecha": f"{m['hipotecas_viviendas_huelva'].dropna().index[-1]:%Y-%m}",
@@ -276,6 +290,18 @@ def main():
                         "sa": a_lista(m_sa["paro_registrado_huelva"], 0)},
         "ocupados_sector": sector,
         "isah": a_lista(isah, 2),
+        "iseh": {
+            "serie": a_lista(iseh["iseh"], 2),
+            "aportaciones": {k: a_lista(iseh["aportaciones"][k], 2) for k in sintetico.SECTORES},
+            "sectores": {k: {"nombre": v[0], "peso": round(float(iseh["pesos"][k]), 4)}
+                         for k, v in sintetico.SECTORES.items()},
+            "componentes": iseh["componentes"],
+            "pib_real": {"x": [f"{y}-07-01" for y in iseh["pib_real"].index if y >= 2010],
+                         "y": [round(float(v), 2) for y, v in iseh["pib_real"].items() if y >= 2010]},
+            "crecimiento_medio": round(iseh["media"], 2),
+            "ajuste": iseh["ajuste"],
+            "ajuste_empleo": iseh["ajuste_empleo"],
+        },
         "afiliados_ia_huelva": a_lista(tasa_interanual(m_sa["afiliados_huelva"]), 2),
         "recesion": {"suavizada": a_lista(p_suav, 1), "filtrada": a_lista(p_filt, 1), **ms_info},
         "prevision_afiliados": prev_afi,
