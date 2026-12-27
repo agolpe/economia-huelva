@@ -9,8 +9,8 @@ Todo se ejecuta solo en GitHub Actions y se publica gratis en GitHub Pages.
 
 | Fase | Script | Qué hace |
 |---|---|---|
-| 1. Datos | `src/etl/run_etl.py` | Descarga 29 series de INE (EPA, IPC, hipotecas, PIB), Seguridad Social (afiliados) y SEPE (paro registrado). Guarda `data/processed/series.csv`. |
-| 2. Modelos | `src/models/analisis.py` | Desestacionaliza (STL), construye el Indicador Sintético de Actividad de Huelva (factor dinámico), estima la probabilidad de recesión (Markov-switching) y prevé afiliación y paro a 12 meses (SARIMA + gradient boosting). Guarda `data/processed/resultados.json`. |
+| 1. Datos | `src/etl/run_etl.py` | Descarga 48 series de INE (EPA, IPC, vivienda, PIB y VAB por sectores), Seguridad Social (afiliados), SEPE (paro registrado) e IECA (puerto, exportaciones, turismo, carburantes, contratos y PIB real). Guarda `data/processed/series.csv`. |
+| 2. Modelos | `src/models/analisis.py` | Desestacionaliza (STL), construye el Indicador Sintético de la Economía de Huelva (ISEH, en `src/models/sintetico.py`) y el indicador laboral ISAH (factor dinámico), estima la probabilidad de recesión (Markov-switching) y prevé afiliación y paro a 12 meses (SARIMA + gradient boosting). Guarda `data/processed/resultados.json`. |
 | 3. Web | `src/web/build.py` | Inserta los resultados en `src/web/plantilla.html` y genera `web/index.html`. |
 | 4. X (Twitter) | pendiente | Publicará un resumen con gráfico cada vez que haya datos nuevos. |
 
@@ -50,10 +50,17 @@ Busca su código (por ejemplo en la tabla de la operación en ine.es, o con
 `https://servicios.ine.es/wstempus/js/ES/DATOS_TABLA/<id_tabla>?nult=1`) y añade una línea
 al diccionario `SERIES` de `src/etl/ine.py`.
 
+## Indicador sintético (ISEH)
+
+Once indicadores mensuales en cinco sectores, ponderados por el peso de cada sector en el valor añadido
+de Huelva y calibrados contra el PIB real provincial del IECA. Para cambiar los indicadores, edita el
+diccionario `SECTORES` de `src/models/sintetico.py`; los pesos se recalculan solos con los datos del INE.
+
 ## Fuentes
 
 - INE, API JSON: https://servicios.ine.es/wstempus/js/ES/
 - Seguridad Social, PX-Web (afiliados medios por provincia): https://w6.seg-social.es/PXWeb
+- IECA, Boletín de Coyuntura Provincial (Puertos del Estado, Datacomex, CORES, SEPE): https://www.juntadeandalucia.es/institutodeestadisticaycartografia/boletincoyuntura/boletin.htm?p=21
 - SEPE, datos abiertos de paro registrado por municipio: https://sede.sepe.gob.es
 
 ## Limitaciones conocidas
